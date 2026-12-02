@@ -1,19 +1,15 @@
 # Báo cáo cá nhân · Lab 17
 
-> Bản đối chiếu của Phạm Hoàng Đức Minh. Cách làm, code, dự đoán, số đo S1/S2, thiết kế S3 và điểm script theo từng mốc đến từ [repo Nguyễn Cao Minh](https://github.com/caominhnguyen05/K5-L3L4-Track2-DAY17-NguyenCaoMinh-2A202604099-GPU-Platform). Tệp `results/local.json` ghi kết quả kiểm tra trên máy của Phạm Hoàng Đức Minh.
-
 ## 1. Thông tin học viên
 
 - Họ và tên: Phạm Hoàng Đức Minh
 - MSSV: 2A202604114
-- Link repo đối chiếu: https://github.com/PH31M/K5-L3L4-Track2-DAY17-PhamHoangDucMinh-2A202604114-GPU-Platform
-- Ngày học Day17 theo lịch lớp: 01/12/2026
-- Môi trường đo ở repo nguồn: S1 dùng Google Colab và GPU NVIDIA Tesla T4. S2 dùng Windows 11 với Python 3.12.5. Máy kiểm tra cục bộ trong repo này dùng macOS arm64 và Python 3.11.18.
-- Nguồn S1: Nguyễn Cao Minh đo trực tiếp trên Tesla T4 trong Google Colab. [Môi trường Colab](../../results/env.json) · [Kiểm tra laptop](../../results/local.json)
+- Ngày học Day17: 01/12/2026
+- [Repo của Phạm Hoàng Đức Minh](https://github.com/PH31M/K5-L3L4-Track2-DAY17-PhamHoangDucMinh-2A202604114-GPU-Platform)
 
 ## 2. Tóm tắt cách làm
 
-Sau khi đo và tối ưu pipeline GPU, Nguyễn Cao Minh kiểm tra các cách chạy song song, chia kiện hàng và so sánh hai policy autoscale. CP5 dùng kết quả S1 và S2 để thiết kế dịch vụ phân loại cho 100 trạm kho.
+Đợt chạy cục bộ dùng macOS arm64, Python 3.11.18 và MSSV `2A202604114`. Kiểm tra môi trường xác nhận Python, `spawn` và máy chủ IO cục bộ đều hoạt động. Sau đó, các lệnh của lab đo scaling W1, kiểm tra chia kiện và chạy hai mô phỏng autoscale trên cùng trace. [Kiểm tra môi trường](../../results/2A202604114-local/local.json) · [Kết quả S2](../../results/2A202604114-local/s2.json)
 
 ## 3. Kết quả và bằng chứng
 
@@ -25,29 +21,45 @@ Sau khi đo và tối ưu pipeline GPU, Nguyễn Cao Minh kiểm tra các cách 
 
 ### S2 — Cụm worker
 
-Dự đoán cho 8 worker được commit ở [`849e0ce`](https://github.com/caominhnguyen05/K5-L3L4-Track2-DAY17-NguyenCaoMinh-2A202604099-GPU-Platform/commit/849e0ce) trước khi đo. Sau khi sửa `spawn` và executors, matrix chạy đủ 12/12 ô. Scaling W1 đạt 3,45× với 8 process và cho `s ≈ 0,136` theo Amdahl. [Dự đoán](../../submission/s2/predictions.yaml) · [Matrix](../../results/s2/matrix.json) · [Scaling W1](../../results/s2/scale_w1_processes.json) · [FINDINGS.md](../../submission/s2/FINDINGS.md)
+**Scaling W1.** Lấy thời gian của một process làm mốc. [Kết quả scaling](../../results/2A202604114-local/s2/scale_w1_processes.json)
 
-CP4 chia 6.000 kiện cho 4 worker, mỗi kiện xử lý đúng một lần và độ lệch tải 1,03×. Scale theo hàng đợi giảm p95 chờ từ 96 s xuống 2 s, với 365 worker-giây so với 177 của policy CPU. [Shard](../../results/s2/shard.json) · [Mô phỏng CPU](../../results/s2/autoscale_cpu_sim.json) · [Mô phỏng hàng đợi](../../results/s2/autoscale_queue_sim.json) · [s2.json](../../results/s2.json)
+| Số process | Thời gian (giây) | Speed-up |
+|---:|---:|---:|
+| 1 | 1,090 | 1,00× |
+| 2 | 0,619 | 1,76× |
+| 4 | 0,375 | 2,91× |
+| 8 | 0,294 | 3,70× |
+
+**Chia kiện.** Bốn worker xử lý đúng một lần cả **6.000 kiện**, với độ lệch tải **1,03×**. [Kết quả shard](../../results/2A202604114-local/s2/shard.json)
+
+**Autoscale.** Cả hai policy dùng seed **1500** sinh từ MSSV và phục vụ **1.896 yêu cầu**. [Mô phỏng CPU](../../results/2A202604114-local/s2/autoscale_cpu_sim.json) · [Mô phỏng hàng đợi](../../results/2A202604114-local/s2/autoscale_queue_sim.json)
+
+| Chỉ số | Theo CPU | Theo hàng đợi |
+|---|---:|---:|
+| p95 thời gian chờ | 155 giây | 15 giây |
+| Worker-giây | 239 | 840 |
+| Chi phí theo công thức lab | 29.652 | 3.439,6 |
+
+Matrix S2 đang chờ bộ dự đoán cá nhân được commit trước khi đo. Dự đoán và matrix hiện có trong repo là tài liệu tham khảo. [Hướng dẫn CP3](../../CHECKPOINTS.md#cp3--dự-đoán-và-đo-các-cách-chạy-song-song)
 
 ### S3 — Thiết kế scale
 
-LogiX-VN nhận một ảnh mỗi request, với 200 RPS trung bình, 1.000 RPS ở đỉnh và mục tiêu p95 đầu-cuối 200 ms. Thiết kế giữ hai GPU Ready trên hai node để chịu lỗi một node. Với năng lực phục vụ giả định, giờ đỉnh cần 4 replica API và 3 replica GPU. Trạm chuyển kiện quá hạn sang làn kiểm tra. [Thiết kế và tám câu trả lời](../../submission/s3/DESIGN.md) · [Số liệu sizing](../../submission/s3/design.yaml) · [Deployment và PDB](../../submission/s3/manifests/classifier.yaml) · [HPA](../../submission/s3/manifests/autoscaler.yaml)
+Thiết kế cá nhân chưa hoàn thành. LogiX-VN, ví dụ phân loại kiện hàng cho 100 trạm kho, là thiết kế tham khảo từ repo Nguyễn Cao Minh. [Thiết kế tham khảo](../../submission/s3/DESIGN.md)
+
+`python run.py s3 check` đạt **19/19** trên thiết kế tham khảo. Checker xác nhận sizing, các manifest, readiness probe và sự nhất quán với hai tệp kết quả mà thiết kế dẫn chiếu. [Cấu hình thiết kế](../../submission/s3/design.yaml) · [Số liệu S1 tham khảo](../../results/s1.json) · [Số liệu S2 tham khảo](../../results/s2.json)
 
 ## 4. Quyết định kỹ thuật
 
-Chọn `infer_batch64` ở commit [`c272e62`](https://github.com/caominhnguyen05/K5-L3L4-Track2-DAY17-NguyenCaoMinh-2A202604099-GPU-Platform/commit/c272e62) vì có throughput cao nhất trong các lượt đo. So với batch 32, throughput tăng 10,5% và p95 mỗi batch tăng 0,42 ms. p95 của benchmark được đo sau khi tensor đã lên GPU. Khi triển khai, cần tính thêm thời gian chờ gom batch. [So sánh các lượt thử](../../submission/s1/OPTIMISE.md)
+So sánh hai policy trên cùng seed và cùng cold start để đo ảnh hưởng của tín hiệu scale. Với trace này, policy hàng đợi dùng thêm **601 worker-giây**, giảm p95 chờ **140 giây** và giảm chi phí mô phỏng khoảng **88,4%**. [Kết quả S2](../../results/2A202604114-local/s2.json)
 
 ## 5. Khó khăn và cách xử lý
 
-Lượt `workers1` tăng throughput train 7,5% nhưng giảm throughput inference 27,9%. Tác giả bản gốc giữ kết quả này để đối chiếu, rồi quay về `NUM_WORKERS=0` khi thử batch inference lớn hơn. Mức thay đổi của thời gian chờ batch vẫn cần profile riêng để xác nhận. [Kết quả `workers1`](../../results/s1/bench_workers1.json)
+Máy Mac chạy được benchmark cục bộ. Phần đo S1 cần phiên GPU để xác nhận throughput, latency và cold start. Trong khi chờ GPU, fixture của đề cung cấp đầu vào cho mô phỏng S2. [Hướng dẫn sử dụng fixture](../../docs/setup.md#4-chuyển-bằng-chứng-giữa-hai-môi-trường)
 
 ## 6. Tự đánh giá
 
-`status` đạt 14/14 và `s3 check` đạt 19/19. Grader công khai ước tính 61/67 điểm script, trong đó S3 đạt 12/12. Sáu điểm còn thiếu thuộc speed-up S1 với ngưỡng GPU tạm thời. SLO đầu-cuối và năng lực mỗi replica của CP5 cần xác nhận qua load test. [Điểm script](../../results/score_public.json)
+Đã có kết quả kiểm tra laptop, scaling W1, shard và hai mô phỏng autoscale mới. Phần còn thiếu gồm số đo S1 trên GPU, dự đoán và matrix CP3, cùng thiết kế cá nhân CP5.
 
-Tác giả bản gốc dùng ChatGPT/Codex để hiểu Colab, đọc số đo, gợi ý thử nghiệm, hỗ trợ dự đoán và triển khai S2. Ở CP5, tác giả bản gốc chọn tải, SLO và yêu cầu chịu lỗi; Codex soạn thiết kế, tính sizing, viết manifest và cập nhật báo cáo theo các lựa chọn đó.
+Codex hỗ trợ chạy các lệnh kiểm tra, tổng hợp JSON sinh từ lệnh và cập nhật báo cáo. Đợt chạy cục bộ dùng code hiện có trong repo, được đối chiếu từ repo tham khảo.
 
 ## 7. Tài liệu tham khảo
-
-- Quy trình đo của lab và mã chuẩn bị dữ liệu CIFAR-10. [Hướng dẫn S1](../../docs/s1-gpu.md) · [Mã chuẩn bị dữ liệu](../../lab/s1/prepare_data.py)
-- Tài liệu về runtime Colab và khả năng tương thích CUDA trên Turing. [Colab FAQ](https://research.google.com/colaboratory/faq.html?hl=en) · [NVIDIA Turing Compatibility Guide](https://docs.nvidia.com/cuda/turing-compatibility-guide/)

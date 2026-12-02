@@ -1,0 +1,69 @@
+{
+  "time": 1796185172.80219,
+  "scale_w1_processes": {
+    "w": "w1",
+    "mode": "processes",
+    "seconds": {
+      "1": 1.0895952499995474,
+      "2": 0.619478499997058,
+      "4": 0.3748055000032764,
+      "8": 0.2944310000020778
+    },
+    "time": 1796185135.771838,
+    "fingerprint": {
+      "python": "3.11.18",
+      "os": "Darwin 27.2.0",
+      "machine": "arm64",
+      "cpu_count": 10,
+      "node_hash": "1469916f7fd2",
+      "time": 1796185135.7719092,
+      "torch": null
+    }
+  },
+  "shard": {
+    "n": 4,
+    "total": 6000,
+    "processed_once": 6000,
+    "duplicates": 0,
+    "missing": 0,
+    "per_worker": {
+      "1": 1447,
+      "0": 1525,
+      "2": 1481,
+      "3": 1547
+    },
+    "per_worker_s": {
+      "1": 0.4756881249923026,
+      "0": 0.5025219579983968,
+      "2": 0.485332958996878,
+      "3": 0.5037088749959366
+    },
+    "wall_s": 0.6343945409898879,
+    "imbalance": 1.0313333333333334,
+    "time": 1796185108.999993
+  },
+  "autoscale_cpu_sim": {
+    "seed": 1500,
+    "cold_s": 20.0,
+    "p95_wait_s": 155,
+    "slo_violation_rate": 0.9488396624472574,
+    "worker_seconds": 239.0,
+    "late_task_seconds": 147065.0,
+    "cost": 29652.0,
+    "scale_changes": 0,
+    "served": 1896,
+    "time": 1796185109.05258
+  },
+  "autoscale_queue_sim": {
+    "seed": 1500,
+    "cold_s": 20.0,
+    "p95_wait_s": 15,
+    "slo_violation_rate": 0.744198312236287,
+    "worker_seconds": 840.0,
+    "late_task_seconds": 12998.0,
+    "cost": 3439.6000000000004,
+    "scale_changes": 10,
+    "served": 1896,
+    "time": 1796185109.101606
+  }
+}
